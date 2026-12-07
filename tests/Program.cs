@@ -18,8 +18,7 @@ try
         Group("Metalic", 2, 2, "linear", null, "Metalic"),
         Group("Roughness", 2, 2, "linear", null, "Roughness"),
         Group("MatCap", 2, 1, "srgb", null, "MatCapR", "MatCapG", "MatCapB"),
-        Group("AO", 1, 1, "linear", null, "AO"),
-        Group("Custom", 1, 2, "unspecified", null, "Height")
+        Group("AO", 1, 1, "linear", null, "AO")
     ];
 
     string full = Path.Combine(root.FullName, "material.wolfmtx");
@@ -40,14 +39,57 @@ try
         var row = new byte[3];
         file.ReadRow("BaseColor", "G", 1, row);
         Check(row.SequenceEqual(material[0].Channels[1].Pixels[3..]), "ReadRow returned the wrong row.");
+        Check(ChannelCatalog.Slots.Count == 13 &&
+            ChannelCatalog.Slots.All(slot => file.GetChannel(slot.Group, slot.Name) is not null),
+            "Full material must populate the 13 fixed slots.");
     }
 
     string partial = Path.Combine(root.FullName, "partial.wolfmtx");
-    WolfFile.Write(partial, [material[^1]]);
+    WolfFile.Write(partial, [Group("Normal", 1, 2, "linear", null, "X")]);
     using (var file = WolfFile.Open(partial))
-        Check(file.Textures.Single().Channels.Single().Name == "Height", "A file may use only a custom channel.");
+    {
+        Check(file.GetChannel("Normal", "X") is not null, "Filled slot is missing.");
+        Check(file.GetChannel("Normal", "Y") is null, "An empty slot in a present group must resolve to null.");
+        Check(file.GetChannel("AO", "AO") is null, "A slot in an absent group must resolve to null.");
+    }
+
+    string empty = Path.Combine(root.FullName, "empty.wolfmtx");
+    WolfFile.Write(empty, []);
+    using (var file = WolfFile.Open(empty))
+        Check(file.Textures.Count == 0 && ChannelCatalog.Slots.All(slot => file.GetChannel(slot.Group, slot.Name) is null),
+            "An empty file must resolve all 13 slots to null.");
+
+    try
+    {
+        WolfFile.Write(Path.Combine(root.FullName, "custom.wolfmtx"), [Group("AO", 1, 1, "linear", null, "Height")]);
+        throw new InvalidOperationException("Writer accepted an unknown channel.");
+    }
+    catch (InvalidDataException) { }
 
     byte[] original = File.ReadAllBytes(full);
+    try
+    {
+        WolfFile.Write(full, [material[^1]]);
+        throw new InvalidOperationException("Default writes must not overwrite existing files.");
+    }
+    catch (IOException)
+    {
+        Check(File.ReadAllBytes(full).SequenceEqual(original), "Failed create changed the existing file.");
+    }
+    var invalidTexture = material[^1] with { Width = 0 };
+    try
+    {
+        WolfFile.Write(full, [invalidTexture], overwrite: true);
+        throw new InvalidOperationException("Overwrite accepted invalid texture data.");
+    }
+    catch (InvalidDataException)
+    {
+        Check(File.ReadAllBytes(full).SequenceEqual(original), "Failed edit changed the existing file.");
+    }
+    WolfFile.Write(full, [material[^1]], overwrite: true);
+    using (var replaced = WolfFile.Open(full))
+        Check(replaced.Textures.Single().Name == "AO", "Edit did not replace the existing file.");
+
     string invalid = Path.Combine(root.FullName, "invalid.wolfmtx");
     Reject(original[..12], "truncated header");
     Reject(original[..^1], "truncated directory");
@@ -70,18 +112,26 @@ try
     second["offset"] = headerSize + 6;
     second["name"] = "R";
     RejectDirectory("duplicate channel name");
+    second["name"] = "Legacy";
+    string legacy = Path.Combine(root.FullName, "legacy.wolfmtx");
+    File.WriteAllBytes(legacy, DirectoryWithUpdatedJson());
+    using (var legacyFile = WolfFile.Open(legacy))
+        Check(legacyFile.HasUnrecognizedChannels && legacyFile.ReadChannel("BaseColor", "Legacy").Length == 6 &&
+            legacyFile.GetChannel("BaseColor", "G") is null, "Legacy data must remain readable.");
     second["name"] = "G";
     directory["sampleType"] = "uint16";
     RejectDirectory("unsupported sample type");
 
     Console.WriteLine("WolfMTX format checks passed.");
 
-    void RejectDirectory(string scenario)
+    void RejectDirectory(string scenario) => Reject(DirectoryWithUpdatedJson(), scenario);
+
+    byte[] DirectoryWithUpdatedJson()
     {
         byte[] json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(directory);
         byte[] bytes = [.. original[..directoryOffset], .. json];
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(20), json.Length);
-        Reject(bytes, scenario);
+        return bytes;
     }
 
     void Reject(byte[] bytes, string scenario)

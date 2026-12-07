@@ -31,6 +31,8 @@ public sealed class WolfFile : IDisposable
 
     private readonly FileStream stream;
     public IReadOnlyList<Texture> Textures { get; }
+    public bool HasUnrecognizedChannels => Textures.Any(texture =>
+        texture.Channels.Any(channel => !ChannelCatalog.Contains(texture.Name, channel.Name)));
 
     private WolfFile(FileStream stream, List<Texture> textures)
     {
@@ -72,7 +74,7 @@ public sealed class WolfFile : IDisposable
         }
     }
 
-    public static void Write(string path, IReadOnlyList<TextureData> textures)
+    public static void Write(string path, IReadOnlyList<TextureData> textures, bool overwrite = false)
     {
         long offset = HeaderSize;
         var entries = new List<Texture>();
@@ -81,6 +83,8 @@ public sealed class WolfFile : IDisposable
             var channels = new List<Channel>();
             foreach (var channel in texture.Channels)
             {
+                if (!ChannelCatalog.Contains(texture.Name, channel.Name))
+                    throw new InvalidDataException($"Unknown channel slot: {texture.Name} / {channel.Name}.");
                 channels.Add(new Channel(channel.Name, offset, channel.Pixels.LongLength));
                 offset = checked(offset + channel.Pixels.LongLength);
             }
@@ -112,7 +116,7 @@ public sealed class WolfFile : IDisposable
                         output.Write(channel.Pixels);
                 output.Write(json);
             }
-            File.Move(temporary, destination);
+            File.Move(temporary, destination, overwrite);
         }
         finally
         {
@@ -128,6 +132,9 @@ public sealed class WolfFile : IDisposable
         return pixels;
     }
 
+    public Channel? GetChannel(string texture, string channel) =>
+        Textures.FirstOrDefault(entry => entry.Name == texture)?.Channels.FirstOrDefault(entry => entry.Name == channel);
+
     public void ReadRow(string texture, string channel, int row, Span<byte> pixels)
     {
         var group = Textures.FirstOrDefault(entry => entry.Name == texture)
@@ -140,9 +147,8 @@ public sealed class WolfFile : IDisposable
 
     private Channel FindChannel(string texture, string channel)
     {
-        var group = Textures.FirstOrDefault(entry => entry.Name == texture)
-            ?? throw new KeyNotFoundException($"Unknown texture: {texture}.");
-        return FindChannel(group, channel);
+        return GetChannel(texture, channel)
+            ?? throw new KeyNotFoundException($"No pixel data for {texture}/{channel}.");
     }
 
     private static Channel FindChannel(Texture texture, string channel) =>
@@ -160,8 +166,8 @@ public sealed class WolfFile : IDisposable
 
     private static void Validate(DirectoryData directory, long directoryOffset)
     {
-        if (directory.SampleType != "uint8" || directory.Textures is not { Count: > 0 })
-            throw new InvalidDataException("WolfMTX v1 requires uint8 samples and at least one texture.");
+        if (directory.SampleType != "uint8" || directory.Textures is null)
+            throw new InvalidDataException("WolfMTX v1 requires uint8 samples and a textures array.");
 
         var names = new HashSet<string>(StringComparer.Ordinal);
         var ranges = new List<Channel>();

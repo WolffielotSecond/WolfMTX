@@ -5,7 +5,7 @@
       "colorSpace": "srgb",
       "sources": [
         {
-          "file": "../artifacts/Wood049/Wood049_1K-JPG_Color.jpg",
+          "file": "Wood049_1K-JPG_Color.jpg",
           "channels": [
             { "name": "R", "band": "R" },
             { "name": "G", "band": "G" },
@@ -21,7 +21,7 @@
       "normalY": "up",
       "sources": [
         {
-          "file": "../artifacts/Wood049/Wood049_1K-JPG_NormalGL.jpg",
+          "file": "Wood049_1K-JPG_NormalGL.jpg",
           "channels": [
             { "name": "X", "band": "R" },
             { "name": "Y", "band": "G" },
@@ -35,7 +35,7 @@
       "colorSpace": "linear",
       "sources": [
         {
-          "file": "../artifacts/Wood049/Wood049_1K-JPG_Roughness.jpg",
+          "file": "Wood049_1K-JPG_Roughness.jpg",
           "channels": [{ "name": "Roughness", "band": "L" }]
         }
       ]

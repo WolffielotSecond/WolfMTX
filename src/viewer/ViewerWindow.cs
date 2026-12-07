@@ -1,7 +1,8 @@
 using System.IO;
+using System.ComponentModel;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
@@ -10,90 +11,102 @@ using WolfMTX.Core;
 
 namespace WolfMTX.Viewer;
 
-internal sealed class ViewerWindow : Window
+internal sealed partial class ViewerWindow : Window
 {
-    private static readonly Brush PanelBrush = new SolidColorBrush(Color.FromRgb(245, 246, 248));
-    private static readonly Brush PreviewBrush = new SolidColorBrush(Color.FromRgb(32, 35, 41));
-    private readonly TreeView textures = new() { BorderThickness = new Thickness(0), Background = PanelBrush };
-    private readonly Image preview = new() { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
-    private readonly TextBlock detail = new() { Text = "Open a WolfMTX file to preview its textures." };
+    private readonly Dictionary<string, Brush> defaultPalette;
     private WolfFile? file;
+    private string? filePath;
+    private TextureEditSession? editor;
+
+    private delegate void ReadRow(string channel, int row, Span<byte> pixels);
+
+    private sealed record DisplayTexture(ChannelGroup Definition, int Width, int Height, string ColorSpace,
+        string? NormalY, IReadOnlyList<string> Channels, ReadRow? Read)
+    {
+        public string Name => Definition.Name;
+    }
+
+    private sealed record Selection(DisplayTexture Texture, string? Channel)
+    {
+        public bool HasImage => Channel is null ? Texture.Channels.Count > 0 : Texture.Channels.Contains(Channel);
+        public ChannelSlot? Slot => Channel is null ? null : new ChannelSlot(Texture.Name, Channel);
+    }
+
+    private Selection? CurrentSelection => (Textures.SelectedItem as TreeViewItem)?.Tag as Selection;
 
     public ViewerWindow(string? initialPath)
     {
-        Title = "WolfMTX";
-        Width = 1080;
-        Height = 720;
-        MinWidth = 600;
-        MinHeight = 400;
-        FontFamily = new FontFamily("Segoe UI");
-        FontSize = 14;
-        Background = Brushes.White;
-        Padding = new Thickness(0);
-
-        var open = new Button { Content = "_Open file…", Padding = new Thickness(14, 6, 14, 6) };
-        open.Click += (_, _) =>
-        {
-            var dialog = new OpenFileDialog { Filter = "WolfMTX files (*.wolfmtx)|*.wolfmtx|All files (*.*)|*.*" };
-            if (dialog.ShowDialog(this) == true)
-                LoadFile(dialog.FileName);
-        };
-        InputBindings.Add(new System.Windows.Input.KeyBinding(
-            new System.Windows.Input.RoutedCommand(), System.Windows.Input.Key.O, System.Windows.Input.ModifierKeys.Control));
-        CommandBindings.Add(new System.Windows.Input.CommandBinding(InputBindings[0].Command,
-            (_, _) => open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))));
-
-        AutomationProperties.SetName(textures, "Textures and channels");
-        AutomationProperties.SetName(preview, "Texture preview");
-        textures.Margin = new Thickness(10);
-        textures.SelectedItemChanged += (_, _) => ShowSelection();
-        detail.Margin = new Thickness(14, 9, 14, 9);
-        detail.TextWrapping = TextWrapping.Wrap;
-
-        var toolbar = new Border { Padding = new Thickness(12, 10, 12, 10), Child = open };
-        open.HorizontalAlignment = HorizontalAlignment.Left;
-        var workspace = new Grid();
-        workspace.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) });
-        workspace.ColumnDefinitions.Add(new ColumnDefinition());
-        workspace.Children.Add(new Border { Background = PanelBrush, Child = textures });
-        var canvas = new Border { Background = PreviewBrush, Padding = new Thickness(12), Child = preview };
-        Grid.SetColumn(canvas, 1);
-        workspace.Children.Add(canvas);
-
-        var layout = new DockPanel();
-        DockPanel.SetDock(toolbar, Dock.Top);
-        DockPanel.SetDock(detail, Dock.Bottom);
-        layout.Children.Add(toolbar);
-        layout.Children.Add(detail);
-        layout.Children.Add(workspace);
-        Content = layout;
+        InitializeComponent();
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Open, (_, _) => OpenFile()));
+        defaultPalette = Resources.Keys.OfType<string>()
+            .Where(key => Resources[key] is Brush)
+            .ToDictionary(key => key, key => (Brush)Resources[key]);
+        ApplyPalette();
+        SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
+        Closing += (_, args) => args.Cancel = !ConfirmLeaving();
+        PreviewKeyDown += OnEditorShortcut;
         if (initialPath is not null)
             Loaded += (_, _) => LoadFile(initialPath);
-        Closed += (_, _) => file?.Dispose();
+        RefreshTree();
+        Closed += (_, _) =>
+        {
+            SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
+            file?.Dispose();
+        };
     }
 
-    private void LoadFile(string path)
+    private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(SystemParameters.HighContrast))
+            ApplyPalette();
+    }
+
+    private void ApplyPalette()
+    {
+        if (!SystemParameters.HighContrast)
+        {
+            foreach (var (key, brush) in defaultPalette)
+                Resources[key] = brush;
+            return;
+        }
+
+        Resources["ViewerWindowBackground"] = SystemColors.WindowBrush;
+        Resources["ViewerSurface"] = SystemColors.WindowBrush;
+        Resources["ViewerBorder"] = SystemColors.WindowTextBrush;
+        Resources["ViewerText"] = SystemColors.WindowTextBrush;
+        Resources["ViewerSecondaryText"] = SystemColors.WindowTextBrush;
+        Resources["ViewerAccent"] = SystemColors.HighlightBrush;
+        Resources["ViewerOnAccent"] = SystemColors.HighlightTextBrush;
+        Resources["ViewerAccentHover"] = SystemColors.HighlightBrush;
+        Resources["ViewerAccentPressed"] = SystemColors.HighlightBrush;
+        Resources["ViewerSelection"] = SystemColors.HighlightBrush;
+        Resources["ViewerSelectionText"] = SystemColors.HighlightTextBrush;
+        Resources["ViewerHover"] = SystemColors.WindowBrush;
+        Resources["ViewerCanvas"] = SystemColors.WindowBrush;
+    }
+
+    private void OpenFile()
+    {
+        var dialog = new OpenFileDialog { Filter = "WolfMTX files (*.wolfmtx)|*.wolfmtx|All files (*.*)|*.*" };
+        if (dialog.ShowDialog(this) == true)
+            LoadFile(dialog.FileName);
+    }
+
+    private void LoadFile(string path, bool confirmEdits = true)
+    {
+        if (confirmEdits && !ConfirmLeaving())
+            return;
+
         try
         {
-            var next = WolfFile.Open(path);
+            string fullPath = Path.GetFullPath(path);
+            var next = WolfFile.Open(fullPath);
             file?.Dispose();
             file = next;
-            textures.Items.Clear();
-            foreach (var texture in file.Textures)
-            {
-                var group = new TreeViewItem
-                {
-                    Header = texture.Name,
-                    Tag = (texture, (string?)null),
-                    IsExpanded = true
-                };
-                foreach (var channel in texture.Channels)
-                    group.Items.Add(new TreeViewItem { Header = channel.Name, Tag = (texture, channel.Name) });
-                textures.Items.Add(group);
-            }
-            Title = $"WolfMTX · {Path.GetFileName(path)}";
-            ((TreeViewItem)textures.Items[0]).IsSelected = true;
+            filePath = fullPath;
+            editor = null;
+            RefreshTree();
+            RefreshEditControls(resetResolution: true);
         }
         catch (Exception error) when (Program.IsFileError(error))
         {
@@ -101,27 +114,120 @@ internal sealed class ViewerWindow : Window
         }
     }
 
-    private void ShowSelection()
+    private void RefreshTree(string? textureName = null, string? channelName = null)
     {
-        if (file is null || textures.SelectedItem is not TreeViewItem { Tag: ValueTuple<Texture, string?> selection })
-            return;
-
-        var (texture, channel) = selection;
-        try
+        var selected = CurrentSelection;
+        textureName ??= selected?.Texture.Name;
+        channelName ??= selected?.Channel;
+        bool restoreTreeFocus = Textures.IsKeyboardFocusWithin;
+        var expanded = Textures.Items.Cast<TreeViewItem>().ToDictionary(
+            row => ((Selection)row.Tag).Texture.Name, row => row.IsExpanded);
+        Textures.Items.Clear();
+        TreeViewItem? nextSelection = null;
+        foreach (var texture in DisplayTextures())
         {
-            preview.Source = Render(file, texture, channel);
-            string name = channel is null ? texture.Name : $"{texture.Name} / {channel}";
-            string normal = texture.NormalY is null ? "" : $"   ·   Normal Y {texture.NormalY}";
-            detail.Text = $"{name}   ·   {texture.Width} × {texture.Height}   ·   {texture.ColorSpace}   ·   uint8{normal}";
+            var group = new TreeViewItem
+            {
+                Header = texture.Name,
+                Tag = new Selection(texture, null),
+                IsExpanded = expanded.GetValueOrDefault(texture.Name, true)
+            };
+            TreeViewItem? childSelection = null;
+            foreach (string channel in texture.Definition.Channels)
+            {
+                var selection = new Selection(texture, channel);
+                var child = new TreeViewItem
+                {
+                    Header = selection.HasImage ? channel : $"{channel} · Empty",
+                    Tag = selection
+                };
+                System.Windows.Automation.AutomationProperties.SetName(child,
+                    selection.HasImage ? channel : $"{channel}, empty");
+                group.Items.Add(child);
+                if (channel == channelName)
+                    childSelection = child;
+            }
+            Textures.Items.Add(group);
+            if (texture.Name == textureName)
+            {
+                nextSelection = childSelection ?? group;
+                if (childSelection is not null)
+                    group.IsExpanded = true;
+            }
         }
-        catch (Exception error) when (Program.IsFileError(error))
+        var item = nextSelection ?? (TreeViewItem)Textures.Items[0];
+        item.IsSelected = true;
+        item.BringIntoView();
+        if (restoreTreeFocus)
+            item.Focus();
+    }
+
+    private IEnumerable<DisplayTexture> DisplayTextures()
+    {
+        WolfFile? source = file;
+        foreach (var definition in ChannelCatalog.Groups)
         {
-            preview.Source = null;
-            detail.Text = $"Could not read preview. {error.Message}";
+            var pending = editor?.Textures.FirstOrDefault(texture => texture.Name == definition.Name);
+            if (pending is not null)
+            {
+                var planes = pending.Channels.ToDictionary(channel => channel.Name, channel => channel.Pixels);
+                yield return new DisplayTexture(definition, pending.Width, pending.Height, pending.ColorSpace,
+                    pending.NormalY, definition.Channels.Where(planes.ContainsKey).ToArray(),
+                    (channel, row, pixels) => planes[channel].AsSpan(row * pending.Width, pending.Width).CopyTo(pixels));
+                continue;
+            }
+
+            var stored = editor is null ? source?.Textures.FirstOrDefault(texture => texture.Name == definition.Name) : null;
+            if (stored is not null)
+            {
+                var present = definition.Channels.Where(name => stored.Channels.Any(channel => channel.Name == name)).ToArray();
+                yield return new DisplayTexture(definition, stored.Width, stored.Height, stored.ColorSpace,
+                    stored.NormalY, present, (channel, row, pixels) => source!.ReadRow(stored.Name, channel, row, pixels));
+                continue;
+            }
+
+            yield return new DisplayTexture(definition, 0, 0, definition.ColorSpace, null, [], null);
         }
     }
 
-    private static BitmapSource Render(WolfFile file, Texture texture, string? channel)
+    private void ShowSelection(object sender, RoutedPropertyChangedEventArgs<object> args)
+    {
+        if (filePath is null || args.NewValue is not TreeViewItem { Tag: Selection selection })
+            return;
+
+        ReplaceChannelButton.IsEnabled = editor is not null && selection.Channel is not null && selection.HasImage;
+        var (texture, channel) = selection;
+        SelectionTitle.Text = channel is null ? texture.Name : $"{texture.Name} / {channel}";
+        if (!selection.HasImage)
+        {
+            SelectionDetails.Visibility = Visibility.Collapsed;
+            ShowPreviewMessage(channel is null ? "This texture has no assigned channels." : "This channel is empty.");
+            return;
+        }
+        string normal = texture.NormalY is null ? "" : $"  ·  Normal Y {texture.NormalY}";
+        SelectionDetails.Text = $"{texture.Width} × {texture.Height}  ·  {texture.ColorSpace}  ·  uint8{normal}";
+        SelectionDetails.Visibility = Visibility.Visible;
+        try
+        {
+            Preview.Source = Render(texture, channel);
+            Canvas.Visibility = Visibility.Visible;
+            PreviewMessage.Visibility = Visibility.Collapsed;
+        }
+        catch (Exception error) when (Program.IsFileError(error))
+        {
+            ShowPreviewMessage($"Could not read preview. {error.Message}");
+        }
+    }
+
+    private void ShowPreviewMessage(string message)
+    {
+        Preview.Source = null;
+        Canvas.Visibility = Visibility.Collapsed;
+        PreviewMessageText.Text = message;
+        PreviewMessage.Visibility = Visibility.Visible;
+    }
+
+    private static BitmapSource Render(DisplayTexture texture, string? channel)
     {
         string[] bands = channel is null ? DisplayChannels(texture) : [channel];
         double scale = Math.Min(1.0, 1280.0 / Math.Max(texture.Width, texture.Height));
@@ -133,7 +239,7 @@ internal sealed class ViewerWindow : Window
         {
             int sourceY = y * texture.Height / height;
             for (int i = 0; i < bands.Length; i++)
-                file.ReadRow(texture.Name, bands[i], sourceY, rows[i]);
+                texture.Read!(bands[i], sourceY, rows[i]);
             for (int x = 0; x < width; x++)
             {
                 int sourceX = x * texture.Width / width;
@@ -147,7 +253,7 @@ internal sealed class ViewerWindow : Window
         return BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
     }
 
-    private static string[] DisplayChannels(Texture texture)
+    private static string[] DisplayChannels(DisplayTexture texture)
     {
         string[] color = texture.Name switch
         {
@@ -156,9 +262,9 @@ internal sealed class ViewerWindow : Window
             "MatCap" => ["MatCapR", "MatCapG", "MatCapB"],
             _ => []
         };
-        var names = texture.Channels.Select(channel => channel.Name).ToHashSet(StringComparer.Ordinal);
+        var names = texture.Channels.ToHashSet(StringComparer.Ordinal);
         if (color.Length == 0 || !color.All(names.Contains))
-            return [texture.Channels[0].Name];
+            return [texture.Channels[0]];
         return texture.Name == "BaseColor" && names.Contains("A") ? [.. color, "A"] : color;
     }
 }

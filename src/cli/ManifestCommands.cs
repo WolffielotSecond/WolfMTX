@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WolfMTX.Core;
+using WolfMTX.Imaging;
 
 namespace WolfMTX.Cli;
 
@@ -25,8 +26,8 @@ internal static class ManifestCommands
     {
         using var input = File.OpenRead(path);
         var manifest = JsonSerializer.Deserialize<Manifest>(input, JsonOptions);
-        if (manifest?.Textures is not { Count: > 0 })
-            throw new InvalidDataException("Manifest requires a non-empty textures array.");
+        if (manifest?.Textures is null)
+            throw new InvalidDataException("Manifest requires a textures array.");
 
         string root = Path.GetDirectoryName(Path.GetFullPath(path))!;
         var textures = new List<TextureData>();
@@ -34,6 +35,8 @@ internal static class ManifestCommands
         {
             if (group is null || string.IsNullOrWhiteSpace(group.Name) || group.Sources is not { Count: > 0 })
                 throw new InvalidDataException("Each texture requires a name and at least one source.");
+            if (ChannelCatalog.FindGroup(group.Name) is null)
+                throw new InvalidDataException($"Unknown texture group: {group.Name}.");
 
             var planes = new List<ChannelData>();
             int width = 0;
@@ -42,7 +45,10 @@ internal static class ManifestCommands
             {
                 if (source is null || string.IsNullOrWhiteSpace(source.File) || source.Channels is not { Count: > 0 })
                     throw new InvalidDataException($"Each source in {group.Name} needs a file and channel mappings.");
-                var image = ReadImage(Path.GetFullPath(source.File, root));
+                foreach (var mapping in source.Channels)
+                    if (mapping is null || !ChannelCatalog.Contains(group.Name, mapping.Name))
+                        throw new InvalidDataException($"Unknown channel slot: {group.Name} / {mapping?.Name}.");
+                var image = ChannelImage.Read(Path.GetFullPath(source.File, root));
                 if (width != 0 && (width != image.PixelWidth || height != image.PixelHeight))
                     throw new InvalidDataException($"Source image dimensions differ within {group.Name}.");
                 width = image.PixelWidth;
@@ -52,36 +58,6 @@ internal static class ManifestCommands
             textures.Add(new TextureData(group.Name, width, height, group.ColorSpace, group.NormalY, planes));
         }
         return textures;
-    }
-
-    private static BitmapSource ReadImage(string path)
-    {
-        using var input = File.OpenRead(path);
-        var decoder = BitmapDecoder.Create(input,
-            BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.IgnoreColorProfile,
-            BitmapCacheOption.OnDemand);
-        if (decoder.Frames.Count != 1)
-            throw new InvalidDataException($"Expected a single image in {path}.");
-        BitmapSource frame = decoder.Frames[0];
-        if (frame.PixelWidth is <= 0 or > WolfFile.MaxDimension ||
-            frame.PixelHeight is <= 0 or > WolfFile.MaxDimension)
-            throw new InvalidDataException($"Image dimensions are out of range in {path}.");
-        if (frame.Format != PixelFormats.Gray8 && frame.Format != PixelFormats.Bgr24 &&
-            frame.Format != PixelFormats.Rgb24 && frame.Format != PixelFormats.Bgr32 &&
-            frame.Format != PixelFormats.Bgra32)
-            throw new InvalidDataException($"Unsupported pixel format {frame.Format} in {path}. Use 8-bit grayscale, RGB or RGBA.");
-
-        // Material maps carry numeric samples. Color space is recorded in the manifest.
-        bool gray = frame.Format == PixelFormats.Gray8;
-        BitmapSource pixels = gray || frame.Format == PixelFormats.Bgra32
-            ? frame : new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
-        int stride = checked(pixels.PixelWidth * (gray ? 1 : 4));
-        var data = new byte[checked(stride * pixels.PixelHeight)];
-        pixels.CopyPixels(data, stride, 0);
-        // Preserve whether an alpha channel actually existed before conversion.
-        PixelFormat format = gray ? PixelFormats.Gray8 : frame.Format == PixelFormats.Bgra32
-            ? PixelFormats.Bgra32 : PixelFormats.Bgr32;
-        return BitmapSource.Create(pixels.PixelWidth, pixels.PixelHeight, 96, 96, format, null, data, stride);
     }
 
     private static void AppendPlanes(Source source, BitmapSource image, List<ChannelData> planes)

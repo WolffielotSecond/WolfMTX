@@ -1,0 +1,42 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="1254" height="1254">
+<title>WolfMTX — vector reconstruction</title>
+<g id="wireframe">
+<path d="M666.544 661.134 L667.000 665.000 L666.347 668.109 L707.959 687.023 L713.855 885.535 L717.000 887.000 L714.124 894.589 L714.352 902.279 L715.261 902.409 L715.273 902.375 L722.782 985.735 L715.343 999.490 L627.000 1036.227 L627.000 1040.000 L618.000 1186.000 L914.000 869.000 L1071.000 712.000 L974.000 537.000 L1013.000 351.000 L956.000 121.000 L734.000 324.000 L620.000 333.000 L621.124 339.131 L725.265 330.909 L641.221 448.753 L642.000 453.000 L642.508 457.309 L773.264 558.260 Z M621.852 1172.361 L628.989 1042.114 L710.658 1008.153 Z M730.292 999.989 L730.163 998.561 L779.112 894.789 L900.460 874.417 L638.050 1155.443 L719.752 1004.371 Z M1057.825 716.406 L914.201 860.031 L871.205 734.703 Z M672.436 664.066 L778.224 562.090 L779.489 563.066 L779.717 562.426 L852.063 600.948 L863.500 727.708 L712.093 682.092 Z M967.452 534.584 L782.572 554.392 L838.225 397.810 Z M733.335 330.272 L736.612 330.013 L736.976 329.680 L829.844 390.990 L649.883 447.286 Z M776.511 552.934 L648.604 454.182 L832.000 396.812 Z M771.120 896.131 L771.254 896.108 L728.119 975.868 L720.144 887.353 L752.337 788.094 L773.729 891.492 Z M773.900 861.716 L756.568 777.946 L816.947 754.642 L773.900 777.122 Z M749.677 776.198 L719.568 869.034 L714.550 700.088 Z M716.701 689.955 L857.454 732.362 L754.596 772.061 Z M780.100 780.878 L859.178 739.582 L780.100 880.166 Z M907.421 866.961 L782.880 887.869 L866.312 739.547 L909.324 864.923 Z M1006.215 349.398 L842.328 387.576 L953.138 135.227 Z M944.178 140.211 L835.640 387.387 L741.695 325.365 Z M788.365 560.007 L958.021 541.830 L855.016 595.496 Z M869.641 726.773 L858.274 600.790 L970.003 542.578 L970.309 543.130 L965.021 599.262 L958.060 673.157 Z M964.317 672.845 L969.250 620.472 L975.632 552.733 L1060.058 705.049 Z M969.590 527.819 L842.960 393.795 L1005.638 355.898 Z M1056.300 710.326 L880.259 727.585 L961.376 678.397 Z" fill="#666666" fill-rule="evenodd"/></g><g id="solid-mesh">
+<path d="M289 119L512 311L620 333L642 453L667 665L629 846L717 887L681 982L627 1008L627 1040L618 1186L289 868L170 712L262 541L224 354Z" fill="#777"/>
+<polygon points="289,119 224,354 326,386" fill="#b4b4b4" stroke="#b4b4b4" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="289,119 326,386 445,389" fill="#404040" stroke="#404040" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="289,119 445,389 512,311" fill="#808080" stroke="#808080" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="224,354 326,386 279,518 262,541" fill="#6f6f6f" stroke="#6f6f6f" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="326,386 445,389 279,518" fill="#393939" stroke="#393939" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="445,389 512,311 642,453" fill="#979797" stroke="#979797" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="512,311 620,333 642,453" fill="#a5a5a5" stroke="#a5a5a5" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="279,518 445,389 365,582" fill="#c1c1c1" stroke="#c1c1c1" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="445,389 365,582 515,537" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="445,389 515,537 642,453" fill="#a6a6a6" stroke="#a6a6a6" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="262,541 279,518 365,582 170,712" fill="#a5a5a5" stroke="#a5a5a5" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="170,712 365,582 310,724" fill="#7c7c7c" stroke="#7c7c7c" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="365,582 396,599 381,745 310,724" fill="#9f9f9f" stroke="#9f9f9f" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="170,712 310,724 289,868" fill="#414141" stroke="#414141" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="310,724 381,745 432,868 289,868" fill="#575757" stroke="#575757" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="381,745 486,780 464,893 432,868" fill="#5c5c5c" stroke="#5c5c5c" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="365,582 515,537 503,623" fill="#a0a0a0" stroke="#a0a0a0" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="515,537 503,623 572,656" fill="#cccccc" stroke="#cccccc" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="365,582 503,623 458,664 396,599" fill="#2d2d2d" stroke="#2d2d2d" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="503,623 572,656 546,680 458,664" fill="#2c2c2c" stroke="#2c2c2c" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="396,599 458,664 546,680 486,780 381,745" fill="#b1b1b1" stroke="#b1b1b1" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="546,680 572,656 486,780" fill="#c8c8c8" stroke="#c8c8c8" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="515,537 642,453 572,656" fill="#919191" stroke="#919191" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="642,453 667,665 572,656" fill="#808080" stroke="#808080" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="572,656 667,665 629,846" fill="#afafaf" stroke="#afafaf" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="572,656 629,846 532,886 486,780" fill="#dcdcdc" stroke="#dcdcdc" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="486,780 532,886 569,984 515,1007 464,893" fill="#c1c1c1" stroke="#c1c1c1" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="464,893 515,1007 618,1186 432,868" fill="#484848" stroke="#484848" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="289,868 432,868 618,1186" fill="#353535" stroke="#353535" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="515,1007 627,1040 618,1186" fill="#696969" stroke="#696969" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="515,1007 569,984 627,1008 627,1040" fill="#a8a8a8" stroke="#a8a8a8" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="629,846 532,886 717,887" fill="#a9a9a9" stroke="#a9a9a9" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="532,886 717,887 673,937 610,938" fill="#414141" stroke="#414141" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="532,886 610,938 569,984" fill="#2c2c2c" stroke="#2c2c2c" stroke-width="0.7" stroke-linejoin="miter"/>
+<polygon points="610,938 673,937 643,983 627,1008 569,984" fill="#232323" stroke="#232323" stroke-width="0.7" stroke-linejoin="miter"/>
+</g><path id="wire-eye" d="M711 685L754 621L855 599L791 661Z" fill="#515151"/></svg>

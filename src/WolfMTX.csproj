@@ -4,12 +4,14 @@
     <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>../assets/branding/WolfMTX.ico</ApplicationIcon>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="core/WolfMTX.Core.csproj" />
-    <Compile Include="cli/*.cs;viewer/*.cs" />
+    <Compile Include="cli/*.cs;imaging/*.cs;viewer/*.cs" />
+    <Resource Include="$(ApplicationIcon)" Link="Branding/WolfMTX.ico" />
   </ItemGroup>
 </Project>
