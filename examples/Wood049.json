@@ -1,0 +1,44 @@
+{
+  "textures": [
+    {
+      "name": "BaseColor",
+      "colorSpace": "srgb",
+      "sources": [
+        {
+          "file": "../artifacts/Wood049/Wood049_1K-JPG_Color.jpg",
+          "channels": [
+            { "name": "R", "band": "R" },
+            { "name": "G", "band": "G" },
+            { "name": "B", "band": "B" },
+            { "name": "A", "band": "opaque" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Normal",
+      "colorSpace": "linear",
+      "normalY": "up",
+      "sources": [
+        {
+          "file": "../artifacts/Wood049/Wood049_1K-JPG_NormalGL.jpg",
+          "channels": [
+            { "name": "X", "band": "R" },
+            { "name": "Y", "band": "G" },
+            { "name": "Z", "band": "B" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Roughness",
+      "colorSpace": "linear",
+      "sources": [
+        {
+          "file": "../artifacts/Wood049/Wood049_1K-JPG_Roughness.jpg",
+          "channels": [{ "name": "Roughness", "band": "L" }]
+        }
+      ]
+    }
+  ]
+}
